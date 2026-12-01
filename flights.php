@@ -12,6 +12,20 @@ function trunc50($s, $limit) {
     return htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
 }
 
+function flightDriverShortName(string $fullName): string {
+    $parts = preg_split('/[\s\p{Z}]+/u', $fullName, 2, PREG_SPLIT_NO_EMPTY);
+    if (!isset($parts[1])) {
+        return $parts[0] ?? '';
+    }
+
+    $givenNames = preg_split('/[\s\p{Z}.]+/u', $parts[1], -1, PREG_SPLIT_NO_EMPTY);
+    $initials = '';
+    foreach (array_slice($givenNames, 0, 2) as $name) {
+        $initials .= mb_strtoupper(mb_substr($name, 0, 1, 'UTF-8'), 'UTF-8') . '.';
+    }
+    return trim($parts[0] . ' ' . $initials);
+}
+
 const FLIGHT_LEGAL_ENTITIES = [
     'planex' => 'ООО «Планэкс»',
     'mg_logistic' => 'ООО «МГ Логистик»',
@@ -613,7 +627,8 @@ SELECT f.*,
 c.name as contractor_name,
 d.full_name as driver_name,
 d.vehicle_make_plate,
-CONCAT(u.Фамилия, ' ', u.Имя) as manager_name
+u.Фамилия as manager_surname,
+u.Имя as manager_first_name
 {$warehouseNameSelect}
 FROM flights f
 LEFT JOIN contractors c ON f.contractor_id = c.id
@@ -897,13 +912,85 @@ text-align: right !important;
 color: 	#000000;
 }
 .text-right {
-text-align: right !important;}
+text-align: right !important;
+}
+.flights-app {
+width: 100%;
+}
+#flightsTable {
+min-width: 0;
+}
+#flightsTable > thead > tr > th,
+#flightsTable > tbody > .group-header > td {
+padding: 5px 4px;
+white-space: normal;
+overflow-wrap: anywhere;
+}
+#flightsTable > thead > tr > th {
+font-size: 11px;
+letter-spacing: 0;
+}
+#flightsTable .status-badge {
+width: auto;
+max-width: 100%;
+padding: 3px 4px;
+}
+.flight-actions {
+display: flex;
+flex-wrap: wrap;
+justify-content: center;
+gap: 3px;
+}
+.flight-actions .btn-sm {
+margin: 0;
+padding: 3px 4px;
+}
+#flightsTable .block-details {
+overflow-x: auto;
+}
+@media (max-width: 960px) {
+#flightsTable, #flightsTable > tbody {
+display: block;
+}
+#flightsTable > thead {
+position: absolute;
+width: 1px;
+height: 1px;
+overflow: hidden;
+clip-path: inset(50%);
+}
+#flightsTable > tbody > .group-header {
+display: grid;
+grid-template-columns: repeat(2, minmax(0, 1fr));
+gap: 4px 12px;
+padding: 8px;
+border-bottom: 1px solid #d0d7de;
+}
+#flightsTable > tbody > .group-header > td {
+border: 0;
+text-align: left !important;
+}
+#flightsTable > tbody > .group-header > td[data-label]::before {
+content: attr(data-label);
+display: block;
+margin-bottom: 2px;
+font-size: 11px;
+font-weight: 600;
+color: #57606a;
+}
+.flight-actions {
+justify-content: flex-start;
+}
+#flightsTable > tbody > .flight-details,
+#flightsTable > tbody > .flight-details > td {
+display: block;
+}
 }
 </style>
 </head>
 <body>
 <?php include 'menuadmin.php'; ?>
-<div class="app">
+<div class="app flights-app">
 <div class="toolbar">
 <h1>Управление рейсами</h1>
 </div>
@@ -1107,24 +1194,24 @@ style="width: 100%;"
 </div>
 </div>
 <div class="table-wrapper">
-<table class="data-table" id="flightsTable" style="min-width: 2000px;">
+<table class="data-table" id="flightsTable">
 <thead>
 <tr>
-<th style="width: 30px;"></th>
-<th style="width: 50px;">ID</th>
-<th style="width: 200px;">ОПИСАНИЕ РЕЙСА</th>
-<th style="width: 200px; text-align: center;">СКЛАД</th>
-<th style="text-align: center;">СТАТУС</th>
-<th style="text-align: center;">ПОДРЯД. / ВОД.</th>
-<th style="text-align: center;">МЕНЕДЖЕР</th>
-<th style="text-align: center;">ПЛАНИРУЕМАЯ ДАТА</th>
-<th style="text-align: center;">ДАТА ВЫВОЗА</th>
-<th style="width: 100px;text-align: center;">ЗАЯВКИ</th>
-<th style="width: 80px;text-align: center;">ВЕС, КГ</th>
-<th style="width: 100px;text-align: center;">ПРОДАЖА</th>
-<th style="width: 100px;text-align: center;">СЕБЕС, РУБ</th>
-<th style="width: 100px;text-align: center;">ДОХОДНОСТЬ</th>
-<th style="width: 100px; text-align: center;">ДЕЙСТВИЯ</th>
+<th style="width: 3%;"></th>
+<th style="width: 4.5%;">ID</th>
+<th style="width: 11.5%;">ОПИСАНИЕ РЕЙСА</th>
+<th style="width: 9%; text-align: center;">СКЛАД</th>
+<th style="width: 10%; text-align: center;">СТАТУС</th>
+<th style="width: 10%; text-align: center;">ПОДРЯД. / ВОД.</th>
+<th style="width: 7%; text-align: center;">МЕНЕДЖЕР</th>
+<th style="width: 7%; text-align: center;">ПЛАНИРУЕМАЯ ДАТА</th>
+<th style="width: 7%; text-align: center;">ДАТА ВЫВОЗА</th>
+<th style="width: 4%; text-align: center;">ЗАЯВКИ</th>
+<th style="width: 5%; text-align: center;">ВЕС, КГ</th>
+<th style="width: 5%; text-align: center;">ПРОДАЖА</th>
+<th style="width: 5%; text-align: center;">СЕБЕС, РУБ</th>
+<th style="width: 7%; text-align: center;">ДОХОД&shy;НОСТЬ</th>
+<th style="width: 5%; text-align: center;">ДЕЙСТВИЯ</th>
 </tr>
 </thead>
 <tbody>
@@ -1134,18 +1221,25 @@ $isLegacyFlight = (int)$flight['id'] < LEGACY_FLIGHT_CUTOFF_ID;
 $statusCode = (string)($flight['status'] ?? '');
 $statusData = $statusMap[$statusCode] ?? null;
 $statusLabel = $statusData['наименование'] ?? $statusCode;
-$managerLabel = trim((string)($flight['manager_name'] ?? ''));
+$driverName = trim((string)($flight['driver_name'] ?? ''));
+$driverShortName = flightDriverShortName($driverName);
+$managerSurname = trim((string)($flight['manager_surname'] ?? ''));
+$managerFirstName = trim((string)($flight['manager_first_name'] ?? ''));
+$managerLabel = trim($managerSurname . ' ' . $managerFirstName);
+$managerShortName = $managerFirstName !== '' && $managerSurname !== ''
+    ? $managerFirstName . ' ' . mb_strtoupper(mb_substr($managerSurname, 0, 1, 'UTF-8'), 'UTF-8') . '.'
+    : $managerLabel;
 ?>
-<tr class="group-header<?= $isLegacyFlight ? ' legacy-flight-row' : '' ?>" data-flight-id="<?= (int)$flight['id'] ?>" data-status="<?= htmlspecialchars($statusCode, ENT_QUOTES, 'UTF-8') ?>" data-status-label="<?= htmlspecialchars($statusLabel, ENT_QUOTES, 'UTF-8') ?>" data-manager="<?= htmlspecialchars($managerLabel, ENT_QUOTES, 'UTF-8') ?>" onclick="toggleFlight('details_<?= $flight['id'] ?>', event)">
+<tr class="group-header<?= $isLegacyFlight ? ' legacy-flight-row' : '' ?>" data-flight-id="<?= (int)$flight['id'] ?>" data-status="<?= htmlspecialchars($statusCode, ENT_QUOTES, 'UTF-8') ?>" data-status-label="<?= htmlspecialchars($statusLabel, ENT_QUOTES, 'UTF-8') ?>" data-manager="<?= htmlspecialchars($managerLabel, ENT_QUOTES, 'UTF-8') ?>" data-driver="<?= htmlspecialchars($driverName, ENT_QUOTES, 'UTF-8') ?>" onclick="toggleFlight('details_<?= $flight['id'] ?>', event)">
 <td style="text-align: center;">▶</td>
 <td><strong>#<?= $flight['id'] ?></strong></td>
-<td>
+<td data-label="Описание рейса">
 <?= !empty($flight['comment']) ? htmlspecialchars($flight['comment']) : '<span style="color:#999;">—</span>' ?>
 <br><small class="<?= htmlspecialchars(flightLegalEntityCssClass($flight['legal_entity_code'] ?? '')) ?>">
 <?= htmlspecialchars(flightLegalEntityLabel($flight['legal_entity_code'] ?? '')) ?>
 </small>
 </td>
-<td style="text-align: center;">
+<td data-label="Склад" style="text-align: center;">
 <?php $routeLabel = flightRouteLabel($flight); ?>
 <?php if ($routeLabel !== ''): ?>
 <div><?= htmlspecialchars($routeLabel, ENT_QUOTES, 'UTF-8') ?></div>
@@ -1157,7 +1251,7 @@ $managerLabel = trim((string)($flight['manager_name'] ?? ''));
 <?php endif; ?>
 <?php endif; ?>
 </td>
-<td style="text-align: center;">
+<td data-label="Статус" style="text-align: center;">
 <?php if ($statusData):
 $styleClass = ltrim($statusData['style'], '.');
 ?>
@@ -1170,9 +1264,9 @@ $styleClass = ltrim($statusData['style'], '.');
 </span>
 <?php endif; ?>
 </td>
-<td>
-<?php if (!empty($flight['driver_name'])): ?>
-<?= htmlspecialchars($flight['driver_name']) ?>
+<td data-label="Подряд. / вод.">
+<?php if ($driverShortName !== ''): ?>
+<span title="<?= htmlspecialchars($driverName, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($driverShortName, ENT_QUOTES, 'UTF-8') ?></span>
 <?php if (!empty($flight['contractor_name'])): ?>
 <br><small style="color:#666;"><?= htmlspecialchars($flight['contractor_name']) ?></small>
 <?php endif; ?>
@@ -1180,8 +1274,14 @@ $styleClass = ltrim($statusData['style'], '.');
 <span style="color:#999;">—</span>
 <?php endif; ?>
 </td>
-<td style="text-align: center;"><?= !empty($flight['manager_name']) ? htmlspecialchars($flight['manager_name']) : '<span style="color:#999;">—</span>' ?></td>
-<td style="text-align: center;">
+<td data-label="Менеджер" style="text-align: center;">
+<?php if ($managerShortName !== ''): ?>
+<span title="<?= htmlspecialchars($managerLabel, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($managerShortName, ENT_QUOTES, 'UTF-8') ?></span>
+<?php else: ?>
+<span style="color:#999;">—</span>
+<?php endif; ?>
+</td>
+<td data-label="Планируемая дата" style="text-align: center;">
 <?php
 if (!empty($flight['planned_start_date'])) {
 echo date('d.m.Y', strtotime($flight['planned_start_date']));
@@ -1196,7 +1296,7 @@ echo '<span style="color:#999;">—</span>';
 }
 ?>
 </td>
-<td style="text-align: center;">
+<td data-label="Дата вывоза" style="text-align: center;">
 <?php
 $dates = [];
 if (!empty($flight['actual_start_date'])) {
@@ -1209,9 +1309,9 @@ echo !empty($dates) ? implode(' ', $dates) : '<span style="color:#999;">—</spa
 ?>
 </td>
 <!-- Столбец ЗАКАЗЧИК - сумма стоимости всех заявок -->
-<td style="text-align: center;"><?= $flight['zayavki_count'] ?></td>
-<td style="text-align: right;"><?= number_format($flight['total_mass_kg'] ?? 0, 0, '.', ' ') ?> кг</td>
-<td style="text-align: right;" class="zakazchiki-cell">
+<td data-label="Заявки" style="text-align: center;"><?= $flight['zayavki_count'] ?></td>
+<td data-label="Вес, кг" style="text-align: right;"><?= number_format($flight['total_mass_kg'] ?? 0, 0, '.', ' ') ?> кг</td>
+<td data-label="Продажа" style="text-align: right;" class="zakazchiki-cell">
 <strong><?php
 // Если выгрузка на СКЛАД, продажа = 0
 if ($flight['unload_type'] === 'SKLAD') {
@@ -1237,7 +1337,8 @@ echo '<span style="color:#999;">—</span>';
 }
 }
 ?></strong>
-<td style="text-align: right;" class="sebes-cell">
+</td>
+<td data-label="Себес, руб" style="text-align: right;" class="sebes-cell">
 <strong>
 <?php if (!empty($flight['cost'])): ?>
 <?= number_format($flight['cost'], 0, '.', ' ') ?> ₽
@@ -1246,7 +1347,7 @@ echo '<span style="color:#999;">—</span>';
 <?php endif; ?>
 </strong>
 </td>
-<td style="text-align: right;">
+<td data-label="Доходность" style="text-align: right;">
 <strong><?php
 // Если выгрузка на СКЛАД
 if ($flight['unload_type'] === 'SKLAD') {
@@ -1284,9 +1385,11 @@ echo '<span style="color:#999;">—</span>';
 }
 ?></strong>
 </td>
-<td style="text-align: center; white-space: nowrap;">
+<td data-label="Действия">
+<div class="flight-actions">
 <button class="btn btn-sm" onclick="editFlight(<?= $flight['id'] ?>, event)">✎</button>
 <button class="btn btn-sm btn-delete" onclick="deleteFlight(<?= $flight['id'] ?>, event)">✖</button>
+</div>
 </td>
 </tr>
 <tr id="details_<?= $flight['id'] ?>" class="flight-details<?= $isLegacyFlight ? ' legacy-flight-row' : '' ?>" data-flight-id="<?= (int)$flight['id'] ?>" style="display: none;">
@@ -1411,7 +1514,7 @@ document.body.classList.toggle('show-legacy-flights', Boolean(showLegacyFlights)
 document.querySelectorAll('#flightsTable > tbody > tr.group-header[data-flight-id]').forEach(headerRow => {
 const detailsRow = document.getElementById('details_' + headerRow.dataset.flightId);
 const flightText = normalizeFlightFilterText(
-headerRow.textContent + ' ' + (detailsRow ? detailsRow.textContent : '')
+[headerRow.textContent, detailsRow?.textContent, headerRow.dataset.driver, headerRow.dataset.manager].join(' ')
 );
 const isLegacyFlight = headerRow.classList.contains('legacy-flight-row');
 const isVisible = (showLegacyFlights || !isLegacyFlight)
@@ -1637,7 +1740,7 @@ const flightRow = document.getElementById(flightId);
 const headerRow = flightRow.previousElementSibling;
 const arrow = headerRow.querySelector('td:first-child');
 if (flightRow.style.display === 'none') {
-flightRow.style.display = 'table-row';
+flightRow.style.display = '';
 arrow.textContent = '▼';
 } else {
 flightRow.style.display = 'none';
