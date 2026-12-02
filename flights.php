@@ -931,7 +931,6 @@ font-size: 11px;
 letter-spacing: 0;
 }
 #flightsTable .status-badge {
-width: auto;
 max-width: 100%;
 padding: 3px 4px;
 }
