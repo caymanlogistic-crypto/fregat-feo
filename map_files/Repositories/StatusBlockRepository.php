@@ -11,8 +11,8 @@ class StatusBlockRepository
     public function fetchAvailableBlocks()
     {
         try {
-            // Read the whole legacy row: the visible block title is stored separately
-            // from comment on available.php. Newer block id must win for duplicate requests.
+            // Some schemas have a dedicated title, others use comment (available.php).
+            // Newer block id must win for duplicate requests.
             $stmt = $this->pdo->query("SELECT * FROM status_blocks WHERE status_type = 'dostupno' ORDER BY id ASC");
             if (!$stmt) {
                 mapError('StatusBlockRepository query returned false');
@@ -45,11 +45,15 @@ class StatusBlockRepository
                     }
                 }
 
-                // Legacy rows may contain explanatory text after/before the color.
+                // An ERP title is plain text, including its #number and any quoted text.
+                // Only legacy comments embed a layer name and a hexadecimal color.
                 $comment = trim((string)($row['comment'] ?? ''));
                 $commentColor = '';
                 $commentName = '';
-                if ($comment !== '' && preg_match('/#[0-9A-Fa-f]{6}\b|#[0-9A-Fa-f]{3}\b/', $comment, $match, PREG_OFFSET_CAPTURE)) {
+                $erpComment = self::isErpBlockTitle($comment);
+                if ($erpComment) {
+                    $commentName = $comment;
+                } elseif ($comment !== '' && preg_match('/#[0-9A-Fa-f]{6}\b|#[0-9A-Fa-f]{3}\b/', $comment, $match, PREG_OFFSET_CAPTURE)) {
                     $commentColor = strtoupper((string)$match[0][0]);
                     $offset = (int)$match[0][1];
                     $before = trim(substr($comment, 0, $offset));
@@ -57,9 +61,7 @@ class StatusBlockRepository
                     $commentName = trim($before !== '' ? $before : $after, " \t\n\r\0\x0B|-–—:;");
                 }
 
-                // Old custom layers stored the title together with the color in comment.
-                // Current available.php has a separate visible "Название" column.
-                if ($blockName === '' && $commentName !== '') {
+                if ($blockName === '') {
                     $blockName = $commentName;
                 }
 
@@ -82,13 +84,10 @@ class StatusBlockRepository
                 $row['block_name'] = $blockName;
                 $row['block_color'] = $blockColor !== '' ? $blockColor : '#000000';
 
-                // Keep the original MapDataService semantics: it expects
-                // "Layer title #RRGGBB" in comment. Feeding the real block title here
-                // lets processedGroups decide whether the layer is still active.
-                // Therefore a layer disappears automatically when no unexported request remains.
-                if ($blockName !== '') {
-                    $row['comment'] = $blockName . ' ' . $row['block_color'];
-                }
+                // Distinct imports can share a title. Keep legacy layers grouped by name.
+                $row['layer_key'] = ($erpComment || self::isErpBlockTitle($blockName)) && $row['block_id'] > 0
+                    ? 'erp-block:' . $row['block_id']
+                    : $blockName;
             }
             unset($row);
 
@@ -97,6 +96,11 @@ class StatusBlockRepository
             mapError('StatusBlockRepository query failed', ['error' => $e->getMessage()]);
             return [];
         }
+    }
+
+    private static function isErpBlockTitle(string $title): bool
+    {
+        return preg_match('/\bERP\b.*?\bблок\s*[#№]\s*[0-9]+/iu', $title) === 1;
     }
 
     public function fetchOverdueBlocks()

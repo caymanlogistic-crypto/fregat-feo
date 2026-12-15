@@ -6,6 +6,7 @@
 .checkbox-item input[type="checkbox"],
 .checkbox-item input[type="radio"] { margin: 0; cursor: pointer; flex: 0 0 auto; }
 .checkbox-item label { cursor: pointer; flex: 1; padding-left: 2px; }
+.checkbox-item label[for^="custom_layer_"], .custom-balloon .layer-name { overflow-wrap: anywhere; }
 .color-indicator { width: 16px; height: 16px; border-radius: 4px; margin-left: 8px; }
 .custom-badge { display:none; }
 .custom-balloon { padding: 15px; max-width: 350px; font-family: Arial, sans-serif; }

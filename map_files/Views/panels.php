@@ -46,8 +46,15 @@ $t = static function (string $key, string $fallback): string {
     </div>
     <?php if ($hasDefault || !empty($customLayers)): ?>
     <div class="layer-group"><div class="layer-group-title"><?= $t('layers.extra.title', 'Дополнительно') ?></div>
-        <?php foreach ($customLayers as $ln => $ld): ?>
-        <div class="checkbox-item"><input type="checkbox" id="custom_layer_<?= md5($ln) ?>" checked onchange="filterByCustomLayer('<?= addslashes($ln) ?>', this.checked)"><label for="custom_layer_<?= md5($ln) ?>"><?= htmlspecialchars($ln) ?></label><div class="color-indicator" style="background: <?= $ld['color'] ?>"></div></div>
+        <?php foreach ($customLayers as $layerKey => $layer): ?>
+        <?php $inputId = 'custom_layer_' . md5((string)$layerKey); ?>
+        <div class="checkbox-item">
+            <input type="checkbox" id="<?= $inputId ?>" checked
+                   value="<?= htmlspecialchars((string)$layerKey, ENT_QUOTES, 'UTF-8') ?>"
+                   onchange="filterByCustomLayer(this.value, this.checked)">
+            <label for="<?= $inputId ?>"><?= htmlspecialchars($layer['name'], ENT_QUOTES, 'UTF-8') ?></label>
+            <div class="color-indicator" style="background: <?= $layer['color'] ?>"></div>
+        </div>
         <?php endforeach; ?>
     </div>
     <?php endif; ?>

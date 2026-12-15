@@ -960,6 +960,7 @@ function createMarkerSVG(totalMass, inFlight, markerColor = '#000000', flightId 
 
 function createBalloonContent(group) {
     const totalWeightKg = Math.round(group.total_mass * 1000); const firstPoint = group.points[0];
+    const layerName = escapeHtml(bootstrapCustomLayers[group.custom_layer]?.name || group.custom_layer);
     let html = '<div class="custom-balloon">';
     if (group.count > 1) {
         html += `<h4>${UI.pin} ${TXT.requests} <span class="group-badge">${group.count} \u0448\u0442.</span></h4>`;
@@ -967,7 +968,7 @@ function createBalloonContent(group) {
         html += `<div class="info-row"><span class="info-label">${TXT.sender}:</span> ${firstPoint.naim_oo_gruzootpravitel || TXT.notSpecified}</div>`;
         html += `<div class="info-row"><span class="info-label">${TXT.address}:</span> ${firstPoint.mno_adres_pogruzki || TXT.notSpecified}</div>`;
         if (group.in_flight && group.flight_status) { html += `<div class="info-row"><span class="info-label">${TXT.routeStatus}:</span> <span style="color: ${group.marker_color}; font-weight: bold;">${statusNames[group.flight_status] || group.flight_status}</span></div>`; if (group.flight_id) html += `<div class="info-row"><span class="info-label">${TXT.routeId}:</span> <strong>${group.flight_id}</strong></div>`; }
-        else if (!group.in_flight) { if (group.custom_layer) html += `<div class="info-row"><span class="info-label">${TXT.category}:</span> <span style="color: ${group.marker_color}; font-weight: bold;">${group.custom_layer}</span></div>`; else html += `<div class="info-row"><span class="info-label">${TXT.status}:</span> <span style="color: #000; font-weight: bold;">${TXT.availableForPickup}</span></div>`; }
+        else if (!group.in_flight) { if (group.custom_layer) html += `<div class="info-row"><span class="info-label">${TXT.category}:</span> <span class="layer-name" style="color: ${group.marker_color}; font-weight: bold;">${layerName}</span></div>`; else html += `<div class="info-row"><span class="info-label">${TXT.status}:</span> <span style="color: #000; font-weight: bold;">${TXT.availableForPickup}</span></div>`; }
         html += `<div class="points-list">`; group.points.forEach(p => html += `<div class="point-item"><span class="point-number">#${p.zayavka_id}</span><span class="point-weight">${Math.round(getPointDisplayMass(p) * 1000)} ${weightUnitLabel}</span></div>`); html += '</div>';
     } else {
         html += `<h4>${UI.pin} ${TXT.request} #${firstPoint.zayavka_id}</h4>`;
@@ -976,7 +977,7 @@ function createBalloonContent(group) {
         html += `<div class="info-row"><span class="info-label">${TXT.address}:</span> ${firstPoint.mno_adres_pogruzki || TXT.notSpecified}</div>`;
         html += `<div class="info-row"><span class="info-label">${TXT.baseStatus}:</span> ${firstPoint.zakaz_s_ot_status || TXT.notSpecified}</div>`;
         if (group.in_flight && group.flight_status) { html += `<div class="info-row"><span class="info-label">${TXT.routeStatus}:</span> <span style="color: ${group.marker_color}; font-weight: bold;">${statusNames[group.flight_status] || group.flight_status}</span></div>`; if (group.flight_id) html += `<div class="info-row"><span class="info-label">${TXT.routeId}:</span> <strong>${group.flight_id}</strong></div>`; }
-        else if (!group.in_flight) { if (group.custom_layer) html += `<div class="info-row"><span class="info-label">${TXT.category}:</span> <span style="color: ${group.marker_color}; font-weight: bold;">${group.custom_layer}</span></div>`; else html += `<div class="info-row"><span class="info-label">${TXT.status}:</span> <span style="color: #000; font-weight: bold;">${TXT.availableForPickup}</span></div>`; }
+        else if (!group.in_flight) { if (group.custom_layer) html += `<div class="info-row"><span class="info-label">${TXT.category}:</span> <span class="layer-name" style="color: ${group.marker_color}; font-weight: bold;">${layerName}</span></div>`; else html += `<div class="info-row"><span class="info-label">${TXT.status}:</span> <span style="color: #000; font-weight: bold;">${TXT.availableForPickup}</span></div>`; }
     }
     html += '</div>'; return html;
 }
@@ -1177,7 +1178,7 @@ function updateMap() {
 }
 
 function filterByFlightStatus(status, visible) { flightStatusFilters[status] = visible; updateMap(); }
-function filterByCustomLayer(layerName, visible) { customLayerFilters[layerName] = visible; updateMap(); }
+function filterByCustomLayer(layerKey, visible) { customLayerFilters[layerKey] = visible; updateMap(); }
 
 function toDateValue(dateValue) {
     if (!dateValue) return '';
@@ -3936,8 +3937,8 @@ function init() {
         flightStatusFilters[statusKey] = !(statusKey === 'started' || statusKey === 'completed');
     });
     customLayerFilters['default'] = true;
-    Object.keys(bootstrapCustomLayers).forEach(function(layerName) {
-        customLayerFilters[layerName] = true;
+    Object.keys(bootstrapCustomLayers).forEach(function(layerKey) {
+        customLayerFilters[layerKey] = true;
     });
     
     // === CREATE COLLECTIONS ===

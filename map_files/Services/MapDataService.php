@@ -33,6 +33,8 @@ class MapDataService
         }
 
         $filteredPoints = [];
+        $customLayers = [];
+        $hasDefault = false;
         foreach ($points as $point) {
             if (!is_array($point)) {
                 continue;
@@ -94,11 +96,17 @@ class MapDataService
             } else {
                 $point['in_flight'] = false;
                 $data = $availableZayavki[$point['zayavka_id']];
-                if ($data['layer_name'] && $data['color']) {
+                if ($data['layer_key'] !== '' && $data['layer_name'] !== '') {
+                    // Register only layers with a point still available outside a flight.
+                    $customLayers[$data['layer_key']] = [
+                        'name' => $data['layer_name'],
+                        'color' => $data['color'],
+                    ];
                     $point['marker_color'] = $data['color'];
-                    $point['custom_layer'] = $data['layer_name'];
+                    $point['custom_layer'] = $data['layer_key'];
                     $point['custom_color'] = $data['color'];
                 } else {
+                    $hasDefault = true;
                     $point['marker_color'] = '#000';
                     $point['custom_layer'] = null;
                     $point['custom_color'] = null;
@@ -168,22 +176,9 @@ class MapDataService
         }
 
         $flightStatusList = [];
-        $customLayers = [];
-        $hasDefault = false;
         foreach ($processedGroups as $g) {
-            if ($g['in_flight']) {
-                if (!empty($g['flight_status'])) {
-                    $flightStatusList[$g['flight_status']] = true;
-                }
-            } else {
-                if ($g['custom_layer']) {
-                    $customLayers[$g['custom_layer']] = [
-                        'name' => $g['custom_layer'],
-                        'color' => $g['custom_color'],
-                    ];
-                } else {
-                    $hasDefault = true;
-                }
+            if ($g['in_flight'] && !empty($g['flight_status'])) {
+                $flightStatusList[$g['flight_status']] = true;
             }
         }
 
@@ -372,24 +367,16 @@ class MapDataService
             if (!is_array($row)) {
                 continue;
             }
-            $comment = $row['comment'] ?? '';
-            $layer = null;
-            $color = null;
-
-            if (strpos($comment, '#') !== false) {
-                $pos = strpos($comment, '#');
-                $name = trim(substr($comment, 0, $pos));
-                $col = trim(substr($comment, $pos));
-                if (preg_match('/^#[0-9A-Fa-f]{6}$/', $col) || preg_match('/^#[0-9A-Fa-f]{3}$/', $col)) {
-                    $layer = $name;
-                    $color = $col;
-                }
-            }
+            $layer = [
+                'layer_key' => $row['layer_key'] ?? '',
+                'layer_name' => $row['block_name'] ?? '',
+                'color' => $row['block_color'] ?? '#000000',
+            ];
 
             foreach (explode(',', (string)($row['zayavki_ids'] ?? '')) as $id) {
                 $id = trim($id);
                 if ($id) {
-                    $available[$id] = ['layer_name' => $layer, 'color' => $color];
+                    $available[$id] = $layer;
                 }
             }
         }
