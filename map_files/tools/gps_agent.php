@@ -14,13 +14,23 @@ function gpsAgentOutput(array $message): void
     }
 }
 
-$mode = $argv[1] ?? '';
-if ($argc === 2 && $mode === 'ssh') {
-    $command = getenv('SSH_ORIGINAL_COMMAND');
-    $mode = $command === false || $command === '' ? 'check' : $command;
+$command = implode(' ', array_slice($argv, 1));
+if ($command === 'ssh') {
+    $original = getenv('SSH_ORIGINAL_COMMAND');
+    $command = $original === false || $original === '' ? 'check' : $original;
 }
-if ($argc !== 2 || !in_array($mode, ['check', 'schema', 'export'], true)) {
-    fwrite(STDERR, "Usage: php gps_agent.php check|schema|export\n");
+$parameters = [];
+$mode = $command;
+if (preg_match('/\Apage (0|[1-9][0-9]{0,19})(?: ([1-9][0-9]{0,4}))?\z/', $command, $page)) {
+    $afterId = $page[1];
+    $limit = (int) ($page[2] ?? 10000);
+    if ($limit <= 10000 && (strlen($afterId) < 20 || strcmp($afterId, '18446744073709551615') <= 0)) {
+        $mode = 'page';
+        $parameters = [$afterId];
+    }
+}
+if (!in_array($mode, ['check', 'schema', 'export'], true) && $parameters === []) {
+    fwrite(STDERR, "Usage: php gps_agent.php check|schema|export|page <after-id> [limit]\n");
     exit(2);
 }
 
@@ -29,6 +39,7 @@ try {
         'check' => 'SELECT EXISTS (SELECT 1 FROM tracker_log) AS has_rows',
         'schema' => 'SHOW FULL COLUMNS FROM tracker_log',
         'export' => 'SELECT * FROM tracker_log',
+        'page' => 'SELECT * FROM tracker_log WHERE id > CAST(? AS UNSIGNED) ORDER BY id LIMIT ' . $limit,
     };
 
     require_once __DIR__ . '/../bootstrap.php';
@@ -38,7 +49,12 @@ try {
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $pdo->setAttribute(Pdo\Mysql::ATTR_USE_BUFFERED_QUERY, false);
     $pdo->exec('START TRANSACTION READ ONLY');
-    $statement = $pdo->query($sql);
+    if ($parameters === []) {
+        $statement = $pdo->query($sql);
+    } else {
+        $statement = $pdo->prepare($sql);
+        $statement->execute($parameters);
+    }
 
     $columns = [];
     for ($column = 0; $column < $statement->columnCount(); $column++) {
